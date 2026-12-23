@@ -35,6 +35,29 @@ class Tests(unittest.TestCase):
  def test_evidence_requires_artifact_or_reference(self):
   item=ev('runtime','PASS'); item.pop('artifact')
   with self.assertRaises(ValueError): validate_evidence({'X':[item]})
+ def test_evidence_error_locates_record_without_echoing_input(self):
+  item = ev('runtime', 'PASS')
+  item['observed_at'] = 'synthetic-private-value'
+  with self.assertRaisesRegex(ValueError, r'rule entry 2, record 2: observed_at') as error:
+   validate_evidence({'A': [], 'synthetic-private-id': [ev('runtime', 'PASS'), item]})
+  self.assertNotIn('synthetic-private', str(error.exception))
+  self.assertIsNone(error.exception.__cause__)
+
+ def test_evidence_rejects_blank_details_environment_and_producer_name(self):
+  for field in ('details', 'environment', 'producer.name'):
+   with self.subTest(field=field):
+    item = ev('runtime', 'PASS')
+    if field == 'producer.name':
+     item['producer']['name'] = '  '
+    else:
+     item[field] = '  '
+    with self.assertRaisesRegex(ValueError, rf'{field} must be a non-empty string'):
+     validate_evidence({'X': [item]})
+
+ def test_evidence_preserves_artifact_and_extensions(self):
+  item = dict(ev('runtime', 'PASS'), extra={'some': 'value'})
+  self.assertEqual(validate_evidence({'X': [item]}), {'X': [item]})
+
  def test_pass_needs_all_types(self):
   rule={'id':'X','evidence':['source','runtime']}
   self.assertEqual(derive(rule,[ev('source','PASS')])[0],'UNKNOWN')

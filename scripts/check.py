@@ -57,23 +57,36 @@ def scan_source(root):
 
 def validate_evidence(evidence):
     if not isinstance(evidence,dict): raise ValueError("Evidence must be an object")
-    allowed_results={"PASS","FAIL","REVIEW","NOT_APPLICABLE","SUGGESTION","CLAIM_NEEDS_EVIDENCE"}
-    allowed_kinds={"tool","external","manual"}
-    for rid,items in evidence.items():
-        if not isinstance(items,list): raise ValueError("Evidence records must be arrays")
-        for item in items:
-            if not isinstance(item,dict): raise ValueError("Evidence record must be an object")
-            for k in ("type","result","details","observed_at","environment","producer"):
-                if k not in item: raise ValueError("Evidence record missing "+k)
-            artifact=item.get("artifact")
-            reference=item.get("reference")
-            if not ((isinstance(artifact,str) and artifact.strip()) or (isinstance(reference,str) and reference.strip())):
-                raise ValueError("Evidence record requires artifact or reference")
-            if str(item["result"]).upper() not in allowed_results: raise ValueError("Invalid evidence result")
-            prod=item["producer"]
-            if not isinstance(prod,dict) or prod.get("kind") not in allowed_kinds or not prod.get("name"):
-                raise ValueError("Invalid producer")
-            dt.datetime.fromisoformat(str(item["observed_at"]).replace("Z","+00:00"))
+    allowed_results = {"PASS", "FAIL", "REVIEW", "NOT_APPLICABLE", "SUGGESTION", "CLAIM_NEEDS_EVIDENCE"}
+    for rule_index, items in enumerate(evidence.values(), start=1):
+        rule_location = f"Evidence rule entry {rule_index}"
+        if not isinstance(items, list):
+            raise ValueError(f"{rule_location}: records must be an array")
+        for record_index, item in enumerate(items, start=1):
+            location = f"{rule_location}, record {record_index}"
+            if not isinstance(item, dict):
+                raise ValueError(f"{location}: record must be an object")
+            for field in ("type", "result", "details", "observed_at", "environment", "producer"):
+                if field not in item:
+                    raise ValueError(f"{location}: missing {field}")
+            for field in ("details", "environment"):
+                if not isinstance(item[field], str) or not item[field].strip():
+                    raise ValueError(f"{location}: {field} must be a non-empty string")
+            if not any(isinstance(item.get(key), str) and item[key].strip()
+                       for key in ("artifact", "reference")):
+                raise ValueError(f"{location}: record requires artifact or reference")
+            if str(item["result"]).upper() not in allowed_results:
+                raise ValueError(f"{location}: invalid result")
+            producer = item["producer"]
+            if not isinstance(producer, dict) or producer.get("kind") not in ("tool", "external", "manual"):
+                raise ValueError(f"{location}: invalid producer kind")
+            name = producer.get("name")
+            if not isinstance(name, str) or not name.strip():
+                raise ValueError(f"{location}: producer.name must be a non-empty string")
+            try:
+                dt.datetime.fromisoformat(str(item["observed_at"]).replace("Z", "+00:00"))
+            except ValueError:
+                raise ValueError(f"{location}: observed_at must be an ISO 8601 timestamp") from None
     return evidence
 
 def verification_level(items):

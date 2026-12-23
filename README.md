@@ -108,6 +108,8 @@ Litmus does not manufacture a single green “all clear.”
 - `producer.kind` (`tool`, `external`, or `manual`) and `producer.name`
 - either `artifact` or `reference` — a reproducible pointer to the supporting evidence
 
+`details`, `environment`, and `producer.name` must be nonempty strings. Extra fields are retained, but they do not satisfy a required field. Validation errors identify the one-based rule and record positions without printing input values.
+
 The core validates structure and adjudicates conflicts; it **cannot cryptographically prove that user-supplied evidence is honest**. Reports therefore expose evidence provenance and verification level.
 
 Conflict rules are conservative: `FAIL` evidence wins; conflicting/partial evidence becomes `REVIEW`; a static candidate may be resolved to `PASS` only when all evidence types required by the rule pass, and the original candidate remains recorded.
